@@ -60,8 +60,8 @@ export function SubmitFirPage() {
           <div className="card success-card">
             {pending ? (
               <p className="success">
-                <strong>✓ FIR registered. Pending blockchain anchoring.</strong> A batch worker will commit it
-                under a Merkle root within about 30 seconds.
+                <strong>✓ FIR registered. Pending blockchain anchoring.</strong> The batch worker will commit it
+                under a Merkle root with the next batch. Keep your receipt: it proves what you registered.
               </p>
             ) : (
               <p className="success">
