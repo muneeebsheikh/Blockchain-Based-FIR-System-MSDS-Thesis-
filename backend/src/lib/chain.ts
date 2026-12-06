@@ -5,8 +5,14 @@ const FIR_ANCHOR_ABI = [
   "function isAnchored(bytes32 contentHash) view returns (bool)",
   "function anchorBatch(bytes32 merkleRoot, string batchId)",
   "function isBatchAnchored(bytes32 merkleRoot) view returns (bool)",
+  "function isAnchorer(address account) view returns (bool)",
+  "function owner() view returns (address)",
   "event FIRAnchored(bytes32 indexed contentHash, address indexed submitter, uint256 timestamp, string externalId)",
   "event FIRBatchAnchored(bytes32 indexed merkleRoot, address indexed submitter, uint256 timestamp, string batchId)",
+  "error AlreadyAnchored(bytes32 contentHash)",
+  "error AlreadyBatchAnchored(bytes32 merkleRoot)",
+  "error NotAnchorer(address caller)",
+  "error NotOwner(address caller)",
 ] as const;
 
 export type ChainClients = {
@@ -15,15 +21,92 @@ export type ChainClients = {
   signerAddress: string;
 };
 
+export class ContractMissingError extends Error {
+  constructor(address: string) {
+    super(
+      `No FIRAnchor contract at ${address}. Redeploy the contract and update FIR_CONTRACT_ADDRESS in backend/.env.`,
+    );
+    this.name = "ContractMissingError";
+  }
+}
+
+const clientCache = new Map<string, ChainClients>();
+
+/** One provider/wallet/contract per configuration, shared by every route and the batch worker. */
 export function getChainClients(opts: {
   rpcUrl: string;
   signerKey: `0x${string}`;
   contractAddress: `0x${string}`;
 }): ChainClients {
-  const provider = new JsonRpcProvider(opts.rpcUrl);
+  const key = `${opts.rpcUrl}|${opts.contractAddress.toLowerCase()}|${opts.signerKey}`;
+  const cached = clientCache.get(key);
+  if (cached) return cached;
+  // ethers caches identical calls for 250 ms by default, which would hand back-to-back sends the same nonce.
+  const provider = new JsonRpcProvider(opts.rpcUrl, undefined, { cacheTimeout: -1 });
   const wallet = new Wallet(opts.signerKey, provider);
   const contract = new Contract(opts.contractAddress, FIR_ANCHOR_ABI, wallet);
-  return { contract, provider, signerAddress: wallet.address };
+  const clients = { contract, provider, signerAddress: wallet.address };
+  clientCache.set(key, clients);
+  return clients;
+}
+
+let sendQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Runs `fn` after every previously queued send has been broadcast. All transactions come from one
+ * key, so nonce lookup and broadcast must not interleave; waiting for the receipt happens outside.
+ */
+function withSendLock<T>(fn: () => Promise<T>): Promise<T> {
+  const run = sendQueue.then(fn, fn);
+  sendQueue = run.catch(() => undefined);
+  return run;
+}
+
+/** Checked before every send: a transaction to an address without code would "succeed" and anchor nothing. */
+export async function ensureContractDeployed(contract: Contract): Promise<void> {
+  if ((await contract.getDeployedCode()) === null) {
+    throw new ContractMissingError(String(contract.target));
+  }
+}
+
+export type ChainStatus = {
+  reachable: boolean;
+  chainId: number | null;
+  contractDeployed: boolean;
+  signerAddress: string;
+  signerAuthorised: boolean;
+};
+
+export async function readChainStatus(clients: ChainClients): Promise<ChainStatus> {
+  const status: ChainStatus = {
+    reachable: false,
+    chainId: null,
+    contractDeployed: false,
+    signerAddress: clients.signerAddress,
+    signerAuthorised: false,
+  };
+  try {
+    status.chainId = Number((await clients.provider.getNetwork()).chainId);
+    status.reachable = true;
+    status.contractDeployed = (await clients.contract.getDeployedCode()) !== null;
+    if (status.contractDeployed) {
+      status.signerAuthorised = Boolean(await clients.contract.isAnchorer(clients.signerAddress));
+    }
+  } catch {
+    // leave the remaining fields false
+  }
+  return status;
+}
+
+/** User-facing message for chain errors raised while reading or anchoring. */
+export function chainErrorMessage(e: unknown): string {
+  if (e instanceof ContractMissingError) return "FIRAnchor contract not found at the configured address";
+  const code = (e as { code?: string } | null)?.code;
+  if (code === "BAD_DATA") return "FIRAnchor contract not found at the configured address";
+  if (code === "ECONNREFUSED" || code === "NETWORK_ERROR") return "Blockchain node unreachable";
+  const reason = (e as { revert?: { name?: string } } | null)?.revert?.name;
+  if (reason === "NotAnchorer") return "Backend signer is not an authorised anchorer on the contract";
+  return "Blockchain node unreachable or contract call failed";
 }
 
 export type ChainAnchorEvent = {
@@ -112,7 +195,8 @@ export async function anchorOnChain(
   contentHash: `0x${string}`,
   externalId: string,
 ): Promise<{ txHash: string; blockNumber: number }> {
-  const tx = await contract.anchor(contentHash, externalId);
+  await ensureContractDeployed(contract);
+  const tx = await withSendLock(() => contract.anchor(contentHash, externalId));
   const receipt = await tx.wait();
   if (!receipt) throw new Error("Missing transaction receipt");
   return { txHash: receipt.hash, blockNumber: receipt.blockNumber };
@@ -127,7 +211,8 @@ export async function anchorBatchOnChain(
   merkleRoot: `0x${string}`,
   batchId: string,
 ): Promise<{ txHash: string; blockNumber: number }> {
-  const tx = await contract.anchorBatch(merkleRoot, batchId);
+  await ensureContractDeployed(contract);
+  const tx = await withSendLock(() => contract.anchorBatch(merkleRoot, batchId));
   const receipt = await tx.wait();
   if (!receipt) throw new Error("Missing transaction receipt");
   return { txHash: receipt.hash, blockNumber: receipt.blockNumber };

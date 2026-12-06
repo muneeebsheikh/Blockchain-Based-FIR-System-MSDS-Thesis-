@@ -13,6 +13,7 @@ import {
 import {
   anchorBatchOnChain,
   anchorOnChain,
+  chainErrorMessage,
   getChainClients,
   readChainOverview,
   readIsAnchored,
@@ -131,7 +132,9 @@ export function createFirsRouter(env: Env) {
         integrityStatus = "OK";
       } catch (e) {
         console.error("Chain anchor failed", e);
-        return res.status(502).json({ error: "Blockchain anchor failed; FIR not stored" });
+        return res
+          .status(502)
+          .json({ error: `Blockchain anchor failed; FIR not stored (${chainErrorMessage(e)})` });
       }
     }
 
@@ -225,7 +228,9 @@ export function createFirsRouter(env: Env) {
         chainBlockNumber = receipt.blockNumber;
       } catch (e) {
         console.error("Batch chain anchor failed", e);
-        return res.status(502).json({ error: "Blockchain batch anchor failed; FIRs not stored" });
+        return res
+          .status(502)
+          .json({ error: `Blockchain batch anchor failed; FIRs not stored (${chainErrorMessage(e)})` });
       }
 
       const anchoredAt = new Date();
@@ -307,7 +312,7 @@ export function createFirsRouter(env: Env) {
       overview = await readChainOverview(provider, contract, 200);
     } catch (e) {
       console.error("Chain overview failed", e);
-      return res.status(502).json({ error: "Blockchain node unreachable or contract address invalid" });
+      return res.status(502).json({ error: chainErrorMessage(e) });
     }
 
     const firs = await prisma.fir.findMany();
@@ -410,7 +415,7 @@ export function createFirsRouter(env: Env) {
       res.json(await verifyFirRecord(fir, req.user!.id));
     } catch (e) {
       console.error("Citizen verify failed", e);
-      res.status(502).json({ error: "Verification failed: blockchain node unreachable" });
+      res.status(502).json({ error: `Verification failed: ${chainErrorMessage(e)}` });
     }
   });
 
@@ -431,7 +436,7 @@ export function createFirsRouter(env: Env) {
       res.json(await verifyFirRecord(fir, req.user!.id));
     } catch (e) {
       console.error("Verify failed", e);
-      res.status(502).json({ error: "Verification failed: blockchain node unreachable" });
+      res.status(502).json({ error: `Verification failed: ${chainErrorMessage(e)}` });
     }
   });
 

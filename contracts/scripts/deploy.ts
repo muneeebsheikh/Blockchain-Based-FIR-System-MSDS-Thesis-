@@ -9,6 +9,17 @@ async function main() {
   const address = await contract.getAddress();
   const deployTx = contract.deploymentTransaction();
   const receipt = deployTx ? await deployTx.wait() : null;
+  const [deployer] = await ethers.getSigners();
+
+  // ANCHORERS: optional comma-separated addresses authorised in addition to the deployer.
+  const extraAnchorers = (process.env.ANCHORERS ?? "")
+    .split(",")
+    .map((a) => a.trim())
+    .filter(Boolean);
+  for (const account of extraAnchorers) {
+    await (await contract.addAnchorer(account)).wait();
+  }
+  const anchorers = [deployer!.address, ...extraAnchorers];
 
   const artifactPath = path.join(__dirname, "..", "artifacts", "contracts", "FIRAnchor.sol", "FIRAnchor.json");
   const artifact = JSON.parse(fs.readFileSync(artifactPath, "utf8")) as { abi: unknown };
@@ -18,6 +29,8 @@ async function main() {
     chainId: Number((await ethers.provider.getNetwork()).chainId),
     contractName: "FIRAnchor",
     address,
+    owner: deployer!.address,
+    anchorers,
     abi: artifact.abi,
     deploymentTxHash: deployTx?.hash ?? receipt?.hash ?? null,
     blockNumber: receipt?.blockNumber ?? null,
@@ -30,6 +43,8 @@ async function main() {
   fs.writeFileSync(outfile, JSON.stringify(record, null, 2), "utf8");
   // eslint-disable-next-line no-console -- deploy script
   console.log("FIRAnchor deployed to", address);
+  // eslint-disable-next-line no-console -- deploy script
+  console.log("Owner:", deployer!.address, "| Authorised anchorers:", anchorers.join(", "));
   // eslint-disable-next-line no-console -- deploy script
   console.log("Wrote", outfile);
 }

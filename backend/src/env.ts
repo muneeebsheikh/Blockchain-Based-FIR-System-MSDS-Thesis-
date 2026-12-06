@@ -11,8 +11,11 @@ const schema = z.object({
   CHAIN_ID: z.coerce.number().optional(),
   FIR_CONTRACT_ADDRESS: z.string().regex(/^0x[a-fA-F0-9]{40}$/),
   SIGNER_PRIVATE_KEY: z.string().regex(/^0x[a-fA-F0-9]{64}$/),
-  /** `batch` = save PENDING then worker anchors; `single` = anchor before save (Phase I). */
-  ANCHOR_MODE: z.enum(["batch", "single"]).default("batch"),
+  /**
+   * `batch` = save PENDING then worker anchors; `single` = anchor before save (Phase I);
+   * `none` = benchmark baseline only: save PENDING with a receipt and never touch the chain.
+   */
+  ANCHOR_MODE: z.enum(["batch", "single", "none"]).default("batch"),
   /** Flush pending FIRs when the oldest is at least this many seconds old. */
   BATCH_INTERVAL_SECONDS: z.coerce.number().int().positive().default(30),
   /** Flush immediately when this many FIRs are pending (max 64). */

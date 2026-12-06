@@ -4,7 +4,7 @@ import type { Env } from "../env.js";
 import { prisma } from "./prisma.js";
 import { firContentHash, type FirPayload } from "./hashCanonical.js";
 import { merkleProofsForLeaves } from "./merkle.js";
-import { anchorBatchOnChain, getChainClients } from "./chain.js";
+import { anchorBatchOnChain, chainErrorMessage, getChainClients } from "./chain.js";
 
 const TICK_MS = 5_000;
 
@@ -156,7 +156,10 @@ async function processBatch(env: Env): Promise<void> {
       `[batchWorker] anchored ${valid.length} FIR(s) batch=${batchId} root=${root} block=${chainReceipt.blockNumber}`,
     );
   } catch (e) {
-    console.error("[batchWorker] chain anchor failed; releasing claims for retry", e);
+    console.error(
+      `[batchWorker] chain anchor failed (${chainErrorMessage(e)}); releasing ${valid.length} FIR(s) for retry`,
+      e,
+    );
     await prisma.fir.updateMany({
       where: { batchId, integrityStatus: "PENDING" },
       data: { batchId: null },
