@@ -9,7 +9,17 @@ MS thesis research implementation: web app + Express API + PostgreSQL + Solidity
 - `contracts/` — Hardhat, `FIRAnchor` contract (single + batch), deploy script, tests
 - `backend/` — Express + Prisma + JWT roles + on-chain anchoring + Merkle helper
 - `frontend/` — Vite + React + TypeScript
-- `docs/LOCAL_SETUP.md` — PostgreSQL bootstrap notes
+- `docs/` — setup, deployment and demo guides, plus PowerShell scripts in `docs/scripts/` (see [docs/README.md](docs/README.md))
+
+## Quick start (Windows)
+
+```powershell
+cd code\docs\scripts
+.\setup.ps1                 # once: install, .env files, migrate, seed
+.\start-demo.ps1 -ResetDb   # chain, deploy, backend, frontend, Prisma Studio
+```
+
+Details: [docs/LOCAL_SETUP.md](docs/LOCAL_SETUP.md). Live demo: [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md). The manual steps below do the same thing by hand.
 
 ## Prerequisites
 
@@ -28,7 +38,7 @@ cd ../frontend; npm install
 - Backend: copy `backend/env.example` to `backend/.env` and fill `DATABASE_URL`, `JWT_SECRET`, contract address, RPC, signer key.
 - Frontend: copy `frontend/env.example` to `frontend/.env.local`.
 
-Deploy the contract and wire `FIR_CONTRACT_ADDRESS`: see [DEPLOYMENTS.md](DEPLOYMENTS.md).
+Deploy the contract and wire `FIR_CONTRACT_ADDRESS`: see [docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md).
 
 ## Database
 

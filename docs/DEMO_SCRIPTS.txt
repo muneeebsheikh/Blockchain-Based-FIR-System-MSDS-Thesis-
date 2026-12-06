@@ -1,0 +1,107 @@
+DEMO SCRIPTS (in execution order)
+Logins: citizen@local.test / officer@local.test / admin@local.test   Password: ChangeMe123!
+All scripts live in code\docs\scripts. Full narration and expected results: code\docs\DEMO_RUNBOOK.md
+
+If Windows blocks the scripts, run this once:
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+
+==================================================================
+A. ONE-TIME SETUP
+==================================================================
+
+1. Install dependencies, create .env files, migrate and seed the database, test the contract.
+
+cd 'D:\Me\MS DS\thesis\code\docs\scripts'
+.\setup.ps1
+
+
+==================================================================
+B. START THE SYSTEM
+==================================================================
+
+2. Start everything (chain, contract deploy + .env update, clean database, backend with a 3-minute
+   pending window, frontend, Prisma Studio). Each service opens in its own window.
+
+cd 'D:\Me\MS DS\thesis\code\docs\scripts'
+.\start-demo.ps1 -ResetDb
+
+
+3. Confirm the API, database and chain are ready (anchor mode batch, contract deployed, signer authorised).
+
+.\health.ps1
+
+
+==================================================================
+C. DURING THE DEMO
+==================================================================
+
+4. As the citizen, submit FIR A and FIR B (both descriptions contain "Ali Raza") and download both receipts.
+   Show Pending anchoring, officer Verify = PENDING, and /verify-receipt with receipt A.
+
+
+5. Pending-window attack: smart-tamper FIR B before the batch goes out (within the 3 minutes).
+
+.\tamper.ps1 -Id <FIR_B_ID> -Mode smart
+
+
+6. Wait for the batch: one anchorBatch in the chain window, badges turn Secured, Chain page shows one batch block.
+   Officer Verify on FIR A = OK (merkle_batch). /verify-receipt: receipt A all OK, receipt B tamper detected.
+
+
+7. Naive tamper on FIR A (Verify shows TAMPERED: text no longer matches the anchored snapshot).
+
+.\tamper.ps1 -Id <FIR_A_ID> -Mode naive
+
+
+8. Restore FIR A.
+
+.\tamper.ps1 -Id <FIR_A_ID> -Mode restore
+
+
+9. Smart tamper on FIR A (Verify shows TAMPERED: Merkle proof no longer leads to the anchored root).
+
+.\tamper.ps1 -Id <FIR_A_ID> -Mode smart
+
+
+10. Restore FIR A again (Verify shows OK).
+
+.\tamper.ps1 -Id <FIR_A_ID> -Mode restore
+
+
+11. (Optional) Officer bulk import: 5 FIRs anchored immediately in one anchorBatch transaction.
+
+.\bulk-import.ps1
+
+
+12. (Optional) Hardhat console: block linking, batch anchors, and access control.
+
+cd 'D:\Me\MS DS\thesis\code\contracts'
+npx hardhat console --network localhost
+
+    Inside the console (address from code\contracts\deployments\localhost\FIRAnchor.json):
+
+const latest = await ethers.provider.getBlock("latest"); latest
+(await ethers.provider.getBlock(latest.number - 1)).hash === latest.parentHash
+const c = await ethers.getContractAt("FIRAnchor", "<FIR_CONTRACT_ADDRESS>")
+(await c.queryFilter(c.filters.FIRBatchAnchored())).map(e => ({ block: e.blockNumber, root: e.args[0], batchId: e.args[3] }))
+const [, outsider] = await ethers.getSigners()
+await c.connect(outsider).anchor(ethers.ZeroHash, "forged")
+
+
+13. (Optional) Phase I mode: every FIR anchored immediately, no pending state. Close the backend window, then:
+
+.\start-backend.ps1 -Mode single
+
+
+14. (Optional) Trigger a pending batch now: close the backend window, then restart it with a short interval.
+
+.\start-backend.ps1 -Interval 10
+
+
+==================================================================
+D. AFTER THE DEMO
+==================================================================
+
+15. Stop the chain, backend, frontend and Prisma Studio.
+
+.\stop-demo.ps1
