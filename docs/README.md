@@ -25,6 +25,7 @@ Run them from any folder; they find the project relative to their own location.
 | `tamper.ps1 -Id <FIR_ID> -Mode naive\|smart\|restore` | Simulates an insider edit, or restores the original |
 | `bulk-import.ps1` | Officer imports 5 FIRs anchored in one `anchorBatch` transaction |
 | `stop-demo.ps1` | Stops whatever holds ports 8545, 4000, 5173 and 5555 |
+| `run-tests.ps1 [-Concurrency 20] [-CampaignSize 20] [-Seed 4242] [-SkipSmoke]` | Smoke, concurrency check and the end-to-end integrity suite (20 test cases); saves a log and a Markdown results table in `docs\results\`. Needs the stack running in batch mode; waits for one real batch |
 
 Typical demo day:
 

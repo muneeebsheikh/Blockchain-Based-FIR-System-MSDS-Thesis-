@@ -30,7 +30,7 @@ async function main() {
         description: b.description,
         canonicalPayloadJson: b.canonicalPayloadJson,
         contentHash: b.contentHash,
-        integrityStatus: "OK",
+        integrityStatus: fir.chainBlockNumber == null ? "PENDING" : "OK",
       },
     });
     fs.unlinkSync(backupFile);
