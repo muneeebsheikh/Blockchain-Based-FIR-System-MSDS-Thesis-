@@ -453,6 +453,32 @@ await c.isAnchorer(outsider.address)                                  // -> fals
 await c.connect(outsider).anchor(ethers.ZeroHash, "forged")           // -> reverts: NotAnchorer
 ```
 
+### 7c. Permissioned writing (scripted, about 2 minutes)
+
+Shows who is allowed to write to the chain. In a new PowerShell window:
+
+```powershell
+cd 'D:\Me\MS DS\thesis\code\docs\scripts'
+.\permission-demo.ps1
+```
+
+It pauses after each step; press Enter to move on. "Station B" is Hardhat account #1: a funded account on the same chain, standing in for a second police station.
+
+| Step | What happens | Say |
+|---|---|---|
+| 1 | Shows the owner (police authority) and that only the authority's key is an anchorer | "Anyone on the network can read; only authorised keys can write." |
+| 2 | Station B calls `anchorBatch` | Refused: `NotAnchorer(0x7099…)` |
+| 3 | Station B tries `addAnchorer` on itself | Refused: `NotOwner(0x7099…)`. "It can't grant itself rights." |
+| 4 | Authority calls `addAnchorer(Station B)` | Mined in a block. "Onboarding a station is an on-chain act." |
+| 5 | Station B anchors a batch | Accepted, root recorded |
+| 6 | Authority calls `removeAnchorer(Station B)` | "A compromised or decommissioned key is revoked." |
+| 7 | Station B tries again | Refused: `NotAnchorer` |
+| 8 | Lists every `AnchorerAdded` / `AnchorerRemoved` event with its block | "Membership changes are themselves in the tamper-evident ledger." |
+
+Afterwards, the new blocks are visible on the Chain page. Run this after Part 6 so the extra blocks don't distract from the batch story.
+
+> "This is permissioning at the contract level, which runs today. On a production network (Hyperledger Besu with QBFT), the nodes themselves are permissioned too: only validators held by police, judiciary and prosecution produce blocks."
+
 ---
 
 ## Part 8 — Officer bulk import (1–2 minutes, optional)
@@ -687,6 +713,7 @@ Demo (3-minute window starts at FIR A):
   -> /verify-receipt A: all OK;  B: signature valid, hash mismatch = TAMPER
   -> FIR A: naive -> TAMPERED -> restore -> smart -> TAMPERED (Merkle proof false) -> restore -> OK
   -> Chain page (FIR A red, then green) -> hardhat console (optional)
+  -> permissioned writing: .\permission-demo.ps1 (Enter between steps)
   -> officer bulk import (optional): .\bulk-import.ps1
 
 Tamper:            .\tamper.ps1 -Id <id> -Mode naive|smart|restore

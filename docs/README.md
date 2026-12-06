@@ -23,6 +23,7 @@ Run them from any folder; they find the project relative to their own location.
 | `health.ps1` | Database, anchor mode, chain, contract and signer status |
 | `reset-db.ps1 [-Force]` | Deletes all FIRs and audit logs (keeps users) and tamper backups; asks first unless `-Force` |
 | `tamper.ps1 -Id <FIR_ID> -Mode naive\|smart\|restore` | Simulates an insider edit, or restores the original |
+| `permission-demo.ps1 [-NoPause]` | Live contract permissioning: an unauthorised account is refused, granted rights, anchors, is revoked and refused again; lists the membership events |
 | `bulk-import.ps1` | Officer imports 5 FIRs anchored in one `anchorBatch` transaction |
 | `stop-demo.ps1` | Stops whatever holds ports 8545, 4000, 5173 and 5555 |
 | `run-tests.ps1 [-Concurrency 20] [-CampaignSize 20] [-Seed 4242] [-SkipSmoke]` | Smoke, concurrency check and the end-to-end integrity suite (20 test cases); saves a log and a Markdown results table in `docs\results\`. Needs the stack running in batch mode; waits for one real batch |

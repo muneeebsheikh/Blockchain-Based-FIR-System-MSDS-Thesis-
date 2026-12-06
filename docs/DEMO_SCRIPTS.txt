@@ -68,12 +68,18 @@ C. DURING THE DEMO
 .\tamper.ps1 -Id <FIR_A_ID> -Mode restore
 
 
-11. (Optional) Officer bulk import: 5 FIRs anchored immediately in one anchorBatch transaction.
+11. Permissioned writing: Station B is refused (NotAnchorer, NotOwner), the authority grants it rights,
+    it anchors, the authority revokes it, it is refused again. Press Enter between steps.
+
+.\permission-demo.ps1
+
+
+12. (Optional) Officer bulk import: 5 FIRs anchored immediately in one anchorBatch transaction.
 
 .\bulk-import.ps1
 
 
-12. (Optional) Hardhat console: block linking, batch anchors, and access control.
+13. (Optional) Hardhat console: block linking, batch anchors, and access control.
 
 cd 'D:\Me\MS DS\thesis\code\contracts'
 npx hardhat console --network localhost
@@ -88,12 +94,12 @@ const [, outsider] = await ethers.getSigners()
 await c.connect(outsider).anchor(ethers.ZeroHash, "forged")
 
 
-13. (Optional) Phase I mode: every FIR anchored immediately, no pending state. Close the backend window, then:
+14. (Optional) Phase I mode: every FIR anchored immediately, no pending state. Close the backend window, then:
 
 .\start-backend.ps1 -Mode single
 
 
-14. (Optional) Trigger a pending batch now: close the backend window, then restart it with a short interval.
+15. (Optional) Trigger a pending batch now: close the backend window, then restart it with a short interval.
 
 .\start-backend.ps1 -Interval 10
 
@@ -102,6 +108,6 @@ await c.connect(outsider).anchor(ethers.ZeroHash, "forged")
 D. AFTER THE DEMO
 ==================================================================
 
-15. Stop the chain, backend, frontend and Prisma Studio.
+16. Stop the chain, backend, frontend and Prisma Studio.
 
 .\stop-demo.ps1
