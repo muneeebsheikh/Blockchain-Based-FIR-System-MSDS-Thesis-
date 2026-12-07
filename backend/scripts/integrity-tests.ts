@@ -285,7 +285,7 @@ async function main() {
 }
 
 function writeReport(campaign: { tp: number; fn: number; fp: number; tn: number }) {
-  const outDir = path.join(process.cwd(), "..", "docs", "results");
+  const outDir = process.env.RESULTS_DIR ?? path.join(process.cwd(), "..", "docs", "results");
   fs.mkdirSync(outDir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
   const passed = results.filter((r) => r.pass).length;
