@@ -1,0 +1,6 @@
+scenario,faultS,submittedDuringFault,acceptedDuringFault,firsAffected,anchoredAfterRecovery,lost,batches,recoveryS,httpStatus,strandedAtCrash,reusedOnChainBatch
+"F1 chain outage, batch mode",40,20,20,30,30,0,1,5.9,,,
+"F2 chain outage, single mode",,10,0,0,,,,,502,,
+F3 backend crash with pending FIRs,3,0,,20,20,0,1,27.6,,,
+F4 backend crash during a batch flush,3,0,,20,20,0,1,2.4,,20,
+"F5 crash after anchor mined, before database update",,0,,20,20,0,1,2.6,,20,true

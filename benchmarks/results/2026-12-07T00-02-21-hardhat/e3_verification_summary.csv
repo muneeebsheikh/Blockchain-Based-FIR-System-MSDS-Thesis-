@@ -1,0 +1,5 @@
+kind,samples,expectedResultCount,latencyMeanMs,latencyP50Ms,latencyP95Ms
+single_hash,30,30,49,45.7,50.9
+merkle_batch,30,30,47.3,46.9,63.4
+pending,30,30,13.5,13,19.8
+public_receipt,30,30,14.3,14.2,15.9

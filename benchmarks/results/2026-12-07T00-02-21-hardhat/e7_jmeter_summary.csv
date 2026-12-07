@@ -1,0 +1,5 @@
+tool,mode,threads,requests,ok,errors,throughputPerS,latencyP50Ms,latencyP95Ms,latencyP99Ms
+JMeter 5.6.3,batch,8,64,64,0,162.4,37,123,123
+JMeter 5.6.3,batch,32,64,64,0,153.5,161,245,246
+JMeter 5.6.3,single,8,64,64,0,4,2221,2353,2353
+JMeter 5.6.3,single,32,64,64,0,6.7,3414,5422,5429

@@ -1,0 +1,175 @@
+{
+  "generatedAt": "2026-12-07T00:13:05.906Z",
+  "seed": 4242,
+  "campaignSize": 100,
+  "passed": 20,
+  "total": 20,
+  "campaign": {
+    "tp": 44,
+    "fn": 0,
+    "fp": 0,
+    "tn": 56
+  },
+  "results": [
+    {
+      "id": "TC-01",
+      "area": "Registration",
+      "scenario": "Citizen registers an FIR in batch mode",
+      "expected": "201, status PENDING, signed receipt, no transaction yet",
+      "actual": "201, status PENDING, receipt signed, tx none",
+      "pass": true
+    },
+    {
+      "id": "TC-02",
+      "area": "Validation",
+      "scenario": "FIR with too-short title and description",
+      "expected": "400 Bad Request",
+      "actual": "400",
+      "pass": true
+    },
+    {
+      "id": "TC-03",
+      "area": "Access control",
+      "scenario": "Submit FIR without a token",
+      "expected": "401 Unauthorized",
+      "actual": "401",
+      "pass": true
+    },
+    {
+      "id": "TC-04",
+      "area": "Access control",
+      "scenario": "Citizen opens the officer FIR queue",
+      "expected": "403 Forbidden",
+      "actual": "403",
+      "pass": true
+    },
+    {
+      "id": "TC-05",
+      "area": "Access control",
+      "scenario": "Officer uses the citizen registration endpoint",
+      "expected": "403 Forbidden",
+      "actual": "403",
+      "pass": true
+    },
+    {
+      "id": "TC-06",
+      "area": "Access control",
+      "scenario": "Citizen opens another citizen's FIR",
+      "expected": "404 Not Found",
+      "actual": "404",
+      "pass": true
+    },
+    {
+      "id": "TC-07",
+      "area": "Receipt",
+      "scenario": "Public verification of a fresh receipt (pending)",
+      "expected": "signature valid, signer = system, FIR found, hash matches, not yet anchored",
+      "actual": "signature true, found true, hash true, anchored false",
+      "pass": true
+    },
+    {
+      "id": "TC-08",
+      "area": "Receipt",
+      "scenario": "Receipt whose fingerprint was edited by the holder",
+      "expected": "signature does not match the system signer",
+      "actual": "signer matches false",
+      "pass": true
+    },
+    {
+      "id": "TC-09",
+      "area": "Pending window",
+      "scenario": "Officer verifies an FIR awaiting its batch",
+      "expected": "PENDING (mode pending), not TAMPERED",
+      "actual": "PENDING (pending)",
+      "pass": true
+    },
+    {
+      "id": "TC-10",
+      "area": "Pending window",
+      "scenario": "Text edited in the database while pending (hash untouched)",
+      "expected": "TAMPERED: columns no longer match the hashed JSON",
+      "actual": "TAMPERED, columns match false",
+      "pass": true
+    },
+    {
+      "id": "TC-11",
+      "area": "Batch anchoring",
+      "scenario": "Worker anchors 103 pending FIRs",
+      "expected": "all anchored, sharing Merkle roots and transactions",
+      "actual": "anchored after 14 s in 2 transaction(s), 2 root(s)",
+      "pass": true
+    },
+    {
+      "id": "TC-12",
+      "area": "Verification",
+      "scenario": "Officer verifies an unaltered anchored FIR",
+      "expected": "OK (merkle_batch), proof valid, root on chain",
+      "actual": "OK (merkle_batch), proof true, root on chain true",
+      "pass": true
+    },
+    {
+      "id": "TC-13",
+      "area": "Verification",
+      "scenario": "Citizen verifies their own anchored FIR",
+      "expected": "OK",
+      "actual": "OK",
+      "pass": true
+    },
+    {
+      "id": "TC-14",
+      "area": "Verification",
+      "scenario": "FIR restored after a pending tamper is anchored and verified",
+      "expected": "OK",
+      "actual": "OK",
+      "pass": true
+    },
+    {
+      "id": "TC-15",
+      "area": "Tamper detection",
+      "scenario": "Text edited after anchoring (hash untouched)",
+      "expected": "TAMPERED",
+      "actual": "TAMPERED, columns match false",
+      "pass": true
+    },
+    {
+      "id": "TC-16",
+      "area": "Tamper detection",
+      "scenario": "Text, JSON and hash rewritten consistently after anchoring",
+      "expected": "TAMPERED: Merkle proof fails against the on-chain root",
+      "actual": "TAMPERED, proof false",
+      "pass": true
+    },
+    {
+      "id": "TC-17",
+      "area": "Tamper detection",
+      "scenario": "Original record restored and verified again",
+      "expected": "OK",
+      "actual": "OK",
+      "pass": true
+    },
+    {
+      "id": "TC-18",
+      "area": "Pending window",
+      "scenario": "Consistent rewrite before anchoring (forged hash was batched)",
+      "expected": "database-to-chain check OK (known limit); receipt check detects the change",
+      "actual": "officer verify OK; receipt signature true, receipt hash matches false",
+      "pass": true
+    },
+    {
+      "id": "TC-19",
+      "area": "Permissioning",
+      "scenario": "Unauthorised account calls anchorBatch on the contract",
+      "expected": "reverted with NotAnchorer",
+      "actual": "NotAnchorer",
+      "pass": true
+    },
+    {
+      "id": "TC-20",
+      "area": "Tamper campaign",
+      "scenario": "100 anchored FIRs, random naive/smart tampers (seed 4242)",
+      "expected": "every tampered FIR flagged, no honest FIR flagged",
+      "actual": "detected 44/44 tampered (100.0%), false positives 0/56",
+      "pass": true
+    }
+  ]
+}
