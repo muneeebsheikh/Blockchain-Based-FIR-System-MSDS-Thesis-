@@ -31,6 +31,8 @@ export class ContractMissingError extends Error {
 }
 
 const clientCache = new Map<string, ChainClients>();
+/** How often tx.wait() polls for new blocks; ethers defaults to 4 s, longer than a 2 s block period. */
+const POLLING_INTERVAL_MS = Number(process.env.CHAIN_POLL_MS ?? 1000);
 
 /** One provider/wallet/contract per configuration, shared by every route and the batch worker. */
 export function getChainClients(opts: {
@@ -42,7 +44,10 @@ export function getChainClients(opts: {
   const cached = clientCache.get(key);
   if (cached) return cached;
   // ethers caches identical calls for 250 ms by default, which would hand back-to-back sends the same nonce.
-  const provider = new JsonRpcProvider(opts.rpcUrl, undefined, { cacheTimeout: -1 });
+  const provider = new JsonRpcProvider(opts.rpcUrl, undefined, {
+    cacheTimeout: -1,
+    pollingInterval: POLLING_INTERVAL_MS,
+  });
   const wallet = new Wallet(opts.signerKey, provider);
   const contract = new Contract(opts.contractAddress, FIR_ANCHOR_ABI, wallet);
   const clients = { contract, provider, signerAddress: wallet.address };

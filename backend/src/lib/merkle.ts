@@ -65,7 +65,11 @@ export function buildMerkleTree(leavesIn: string[]): {
 }
 
 export function getMerkleProof(leavesIn: string[], leafIndex: number): MerkleLeafResult {
-  const { root, leaves, layers } = buildMerkleTree(leavesIn);
+  return proofFromTree(buildMerkleTree(leavesIn), leafIndex);
+}
+
+function proofFromTree(tree: ReturnType<typeof buildMerkleTree>, leafIndex: number): MerkleLeafResult {
+  const { root, leaves, layers } = tree;
   if (leafIndex < 0 || leafIndex >= leaves.length) {
     throw new Error(`leafIndex ${leafIndex} out of range`);
   }
@@ -101,7 +105,7 @@ export function merkleProofsForLeaves(leavesIn: string[]): {
   root: Hex32;
   items: MerkleLeafResult[];
 } {
-  const { root, leaves } = buildMerkleTree(leavesIn);
-  const items = leaves.map((_, i) => getMerkleProof(leaves, i));
-  return { root, items };
+  const tree = buildMerkleTree(leavesIn);
+  const items = tree.leaves.map((_, i) => proofFromTree(tree, i));
+  return { root: tree.root, items };
 }

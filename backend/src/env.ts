@@ -20,6 +20,8 @@ const schema = z.object({
   BATCH_INTERVAL_SECONDS: z.coerce.number().int().positive().default(30),
   /** Flush immediately when this many FIRs are pending (max 64). */
   BATCH_MAX_SIZE: z.coerce.number().int().min(1).max(64).default(64),
+  /** Block polling interval for transaction confirmations (ms); read directly by lib/chain.ts. */
+  CHAIN_POLL_MS: z.coerce.number().int().min(100).default(1000),
 });
 
 export type Env = z.infer<typeof schema>;

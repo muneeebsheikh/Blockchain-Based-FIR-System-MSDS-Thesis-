@@ -23,10 +23,16 @@ export function startBatchWorker(env: Env): () => void {
   let running = false;
   let stopped = false;
 
+  let recovered = false;
+
   const tick = async () => {
     if (stopped || running || env.ANCHOR_MODE !== "batch") return;
     running = true;
     try {
+      if (!recovered) {
+        await recoverInterruptedBatches(env);
+        recovered = true;
+      }
       await flushIfNeeded(env);
     } catch (e) {
       console.error("[batchWorker] tick failed", e);
@@ -83,6 +89,7 @@ async function processBatch(env: Env): Promise<void> {
   });
 
   if (claimed.length === 0) return;
+  claimed.sort(byCreatedThenId);
 
   const valid: ClaimedRow[] = [];
   for (const row of claimed) {
@@ -118,43 +125,7 @@ async function processBatch(env: Env): Promise<void> {
       contractAddress: env.FIR_CONTRACT_ADDRESS as `0x${string}`,
     });
     const chainReceipt = await anchorBatchOnChain(contract, root, batchId);
-    const anchoredAt = new Date();
-
-    for (let i = 0; i < valid.length; i++) {
-      const row = valid[i]!;
-      const proof = proofs[i]!;
-      await prisma.fir.update({
-        where: { id: row.id },
-        data: {
-          merkleRoot: root,
-          merkleProof: proof.proof as unknown as Prisma.InputJsonValue,
-          batchId,
-          chainTxHash: chainReceipt.txHash,
-          chainBlockNumber: chainReceipt.blockNumber,
-          anchoredAt,
-          integrityStatus: "OK",
-        },
-      });
-    }
-
-    await prisma.auditLog.create({
-      data: {
-        action: "FIR_BATCH_ANCHORED",
-        details: {
-          source: "worker",
-          batchId,
-          merkleRoot: root,
-          chainTxHash: chainReceipt.txHash,
-          chainBlockNumber: chainReceipt.blockNumber,
-          count: valid.length,
-          firIds: valid.map((v) => v.id),
-        },
-      },
-    });
-
-    console.log(
-      `[batchWorker] anchored ${valid.length} FIR(s) batch=${batchId} root=${root} block=${chainReceipt.blockNumber}`,
-    );
+    await finalizeBatch(batchId, valid, root, proofs, chainReceipt.txHash, chainReceipt.blockNumber, "worker");
   } catch (e) {
     console.error(
       `[batchWorker] chain anchor failed (${chainErrorMessage(e)}); releasing ${valid.length} FIR(s) for retry`,
@@ -164,5 +135,76 @@ async function processBatch(env: Env): Promise<void> {
       where: { batchId, integrityStatus: "PENDING" },
       data: { batchId: null },
     });
+  }
+}
+
+function byCreatedThenId(a: ClaimedRow, b: ClaimedRow) {
+  return a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id);
+}
+
+async function finalizeBatch(
+  batchId: string,
+  rows: ClaimedRow[],
+  root: string,
+  proofs: ReturnType<typeof merkleProofsForLeaves>["items"],
+  txHash: string,
+  blockNumber: number,
+  source: "worker" | "recovery",
+): Promise<void> {
+  const anchoredAt = new Date();
+  for (let i = 0; i < rows.length; i++) {
+    await prisma.fir.update({
+      where: { id: rows[i]!.id },
+      data: {
+        merkleRoot: root,
+        merkleProof: proofs[i]!.proof as unknown as Prisma.InputJsonValue,
+        batchId,
+        chainTxHash: txHash,
+        chainBlockNumber: blockNumber,
+        anchoredAt,
+        integrityStatus: "OK",
+      },
+    });
+  }
+  await prisma.auditLog.create({
+    data: {
+      action: "FIR_BATCH_ANCHORED",
+      details: { source, batchId, merkleRoot: root, chainTxHash: txHash, chainBlockNumber: blockNumber, count: rows.length, firIds: rows.map((r) => r.id) },
+    },
+  });
+  console.log(`[batchWorker] anchored ${rows.length} FIR(s) batch=${batchId} root=${root} block=${blockNumber} (${source})`);
+}
+
+/**
+ * A crash between claiming rows and recording the anchor leaves them PENDING with a batchId, which the normal
+ * flush never picks up again. On startup, finish those batches whose root reached the chain and release the rest.
+ * Assumes a single backend instance runs the worker.
+ */
+async function recoverInterruptedBatches(env: Env): Promise<void> {
+  const stranded = await prisma.fir.findMany({
+    where: { integrityStatus: "PENDING", batchId: { not: null }, chainBlockNumber: null },
+    select: { id: true, contentHash: true, canonicalPayloadJson: true, createdAt: true, batchId: true },
+  });
+  if (stranded.length === 0) return;
+
+  const { contract } = getChainClients({
+    rpcUrl: env.RPC_URL,
+    signerKey: env.SIGNER_PRIVATE_KEY as `0x${string}`,
+    contractAddress: env.FIR_CONTRACT_ADDRESS as `0x${string}`,
+  });
+  const byBatch = new Map<string, ClaimedRow[]>();
+  for (const r of stranded) byBatch.set(r.batchId!, [...(byBatch.get(r.batchId!) ?? []), r]);
+
+  for (const [batchId, rows] of byBatch) {
+    rows.sort(byCreatedThenId);
+    const { root, items } = merkleProofsForLeaves(rows.map((r) => r.contentHash));
+    const events = await contract.queryFilter(contract.filters.FIRBatchAnchored!(root));
+    const event = events[0];
+    if (event) {
+      await finalizeBatch(batchId, rows, root, items, event.transactionHash, event.blockNumber, "recovery");
+    } else {
+      await prisma.fir.updateMany({ where: { batchId, integrityStatus: "PENDING" }, data: { batchId: null } });
+      console.warn(`[batchWorker] released ${rows.length} FIR(s) from interrupted batch ${batchId}`);
+    }
   }
 }
